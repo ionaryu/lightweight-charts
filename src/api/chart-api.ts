@@ -68,6 +68,7 @@ function migrateHandleScaleScrollOptions<HorzScaleItem>(options: DeepPartial<Cha
 				price: handleScale,
 			},
 			mouseWheel: handleScale,
+			priceAxisWheelZoom: handleScale,
 			pinch: handleScale,
 		};
 	} else if (options['handleScale'] !== undefined) {
@@ -120,6 +121,9 @@ export class ChartApi<HorzScaleItem> implements IChartApiBase<HorzScaleItem>, Da
 	private readonly _timeScaleApi: TimeScaleApi<HorzScaleItem>;
 	private readonly _panes: WeakMap<Pane, PaneApi<HorzScaleItem>> = new WeakMap();
 
+	private _batchDepth: number = 0;
+	private _batchNeedsRecalculate: boolean = false;
+
 	public constructor(container: HTMLElement, horzScaleBehavior: IHorzScaleBehavior<HorzScaleItem>, options?: DeepPartial<ChartOptionsImpl<HorzScaleItem>>) {
 		this._dataLayer = new DataLayer<HorzScaleItem>(horzScaleBehavior);
 		const internalOptions = (options === undefined) ?
@@ -156,6 +160,21 @@ export class ChartApi<HorzScaleItem> implements IChartApiBase<HorzScaleItem>, Da
 
 		const model = this._chartWidget.model();
 		this._timeScaleApi = new TimeScaleApi(model, this._chartWidget.timeAxisWidget(), this._horzScaleBehavior);
+	}
+
+	public batch(callback: () => void): void {
+		this._batchDepth += 1;
+
+		try {
+			callback();
+		} finally {
+			this._batchDepth -= 1;
+
+			if (this._batchDepth === 0 && this._batchNeedsRecalculate) {
+				this._batchNeedsRecalculate = false;
+				this._chartWidget.model().recalculateAllPanes();
+			}
+		}
 	}
 
 	public remove(): void {
@@ -371,8 +390,8 @@ export class ChartApi<HorzScaleItem> implements IChartApiBase<HorzScaleItem>, Da
 		this._chartWidget.model().setAndSaveSyntheticPosition(price, horizontalPosition, pane);
 	}
 
-	public clearCrosshairPosition(): void {
-		this._chartWidget.model().clearCurrentPosition(true);
+	public clearCrosshairPosition(notify: boolean = false): void {
+		this._chartWidget.model().clearCurrentPosition(!notify);
 	}
 
 	public horzBehaviour(): IHorzScaleBehavior<HorzScaleItem> {
@@ -420,7 +439,12 @@ export class ChartApi<HorzScaleItem> implements IChartApiBase<HorzScaleItem>, Da
 		update.series.forEach((value: SeriesChanges, series: Series<SeriesType>) => series.setData(value.data, value.info));
 
 		model.timeScale().recalculateIndicesWithData();
-		model.recalculateAllPanes();
+
+		if (this._batchDepth === 0) {
+			model.recalculateAllPanes();
+		} else {
+			this._batchNeedsRecalculate = true;
+		}
 	}
 
 	private _mapSeriesToApi(series: Series<SeriesType>): ISeriesApi<SeriesType, HorzScaleItem> {

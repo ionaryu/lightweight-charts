@@ -23,6 +23,8 @@ export type { ICustomSeriesPaneView, ICustomSeriesPaneRenderer, CustomBarItemDat
 export { createChart, createChartEx, defaultHorzScaleBehavior } from './api/create-chart';
 export { createYieldCurveChart } from './api/create-yield-curve-chart';
 export { createOptionsChart } from './api/create-options-chart';
+export { synchronizeCharts } from './api/synchronization';
+export type { ChartSynchronization, ChartSynchronizationOptions } from './api/synchronization';
 
 export { lineSeries as LineSeries } from './model/series/line-series';
 export { baselineSeries as BaselineSeries } from './model/series/baseline-series';

@@ -731,6 +731,34 @@ export class PriceScale {
 		this._priceRangeSnapshot = null;
 	}
 
+	/**
+	 * Zooms the visible price range around the price under the given coordinate.
+	 *
+	 * The price under `coordinate` stays in place, so the wheel zooms toward the pointer.
+	 * A coefficient below 1 zooms in, above 1 zooms out.
+	 */
+	public zoomAroundCoordinate(coordinate: Coordinate, zoomCoefficient: number): void {
+		if (this.isPercentage() || this.isIndexedTo100()) {
+			return;
+		}
+
+		if (this.isEmpty()) {
+			return;
+		}
+
+		const range = ensureNotNull(this.priceRange());
+		const anchorPrice = this._coordinateToLogical(coordinate, 0);
+		const minValue = anchorPrice + (range.minValue() - anchorPrice) * zoomCoefficient;
+		const maxValue = anchorPrice + (range.maxValue() - anchorPrice) * zoomCoefficient;
+
+		this.setMode({
+			autoScale: false,
+		});
+		// 사용자가 만든 범위이므로 custom 으로 표시한다 — 표시하지 않으면 다음 시간 축
+		// 확대에서 momentaryAutoScale 이 이 범위를 덮어쓴다.
+		this.setCustomPriceRange(new PriceRangeImpl(minValue, maxValue));
+	}
+
 	public startScroll(x: number): void {
 		if (this.isAutoScale()) {
 			return;

@@ -309,6 +309,17 @@ export interface IChartApiBase<HorzScaleItem = Time> {
 	options(): Readonly<ChartOptionsImpl<HorzScaleItem>>;
 
 	/**
+	 * Runs the callback and recalculates the panes once when it returns.
+	 *
+	 * Use it when several series receive data in the same tick (`setData`/`update`).
+	 * Every data call recalculates all panes on its own, so a batch of N series
+	 * costs N recalculations without this call and one with it.
+	 *
+	 * @param callback - Function that changes series data.
+	 */
+	batch(callback: () => void): void;
+
+	/**
 	 * Make a screenshot of the chart with all the elements excluding crosshair.
 	 *
 	 * @param addTopLayer - if true, the top layer and primitives will be included in the screenshot (default: false)
@@ -376,8 +387,10 @@ export interface IChartApiBase<HorzScaleItem = Time> {
 
 	/**
 	 * Clear the crosshair position within the chart.
+	 *
+	 * @param notify - if true, the crosshair-move subscribers receive the cleared position (default: false)
 	 */
-	clearCrosshairPosition(): void;
+	clearCrosshairPosition(notify?: boolean): void;
 
 	/**
 	 * Returns the dimensions of the chart pane (the plot surface which excludes time and price scales).

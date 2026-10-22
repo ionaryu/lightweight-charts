@@ -53,6 +53,9 @@ const enum Constants {
 	LabelOffset = 5,
 }
 
+/** 휠 한 눈금(델타 100)이 가격 범위를 약 22% 바꾸는 계수. */
+const WheelZoomSpeed = 0.002;
+
 function hasPriceScale(source: IDataSource | IDataSourcePaneViews): source is IDataSource {
 	return (source as IDataSource).priceScale !== undefined;
 }
@@ -141,6 +144,7 @@ export class PriceAxisWidget implements IDestroyable {
 
 	private _mouseEventHandler: MouseEventHandler;
 	private _mousedown: boolean = false;
+	private readonly _wheelHandler: (event: WheelEvent) => void;
 
 	private readonly _widthCache: TextWidthCache = new TextWidthCache(200);
 
@@ -207,11 +211,15 @@ export class PriceAxisWidget implements IDestroyable {
 				treatHorzTouchDragAsPageScroll: () => true,
 			}
 		);
+
+		this._wheelHandler = this._onMouseWheelEvent.bind(this);
+		this._topCanvasBinding.canvasElement.addEventListener('wheel', this._wheelHandler, { passive: false });
 	}
 
 	public destroy(): void {
 		this._mouseEventHandler.destroy();
 
+		this._topCanvasBinding.canvasElement.removeEventListener('wheel', this._wheelHandler);
 		this._topCanvasBinding.unsubscribeSuggestedBitmapSizeChanged(this._topCanvasSuggestedBitmapSizeChangedHandler);
 		releaseCanvas(this._topCanvasBinding.canvasElement);
 		this._topCanvasBinding.dispose();
@@ -460,6 +468,26 @@ export class PriceAxisWidget implements IDestroyable {
 		if (this._options['handleScale'].axisDoubleClickReset.price) {
 			this.reset();
 		}
+	}
+
+	private _onMouseWheelEvent(event: WheelEvent): void {
+		if (!this._options['handleScale'].priceAxisWheelZoom) {
+			return;
+		}
+
+		const priceScale = this._priceScale;
+		if (priceScale === null || priceScale.isEmpty() || priceScale.isPercentage() || priceScale.isIndexedTo100() || event.deltaY === 0) {
+			return;
+		}
+
+		event.preventDefault();
+		event.stopPropagation();
+
+		const rect = this._topCanvasBinding.canvasElement.getBoundingClientRect();
+		const coordinate = (event.clientY - rect.top) as Coordinate;
+		const zoomCoefficient = Math.exp(event.deltaY * WheelZoomSpeed);
+
+		this._pane.chart().model().scalePriceBy(this._pane.state(), priceScale, coordinate, zoomCoefficient);
 	}
 
 	private _mouseEnterEvent(e: TouchMouseEvent): void {

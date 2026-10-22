@@ -81,6 +81,16 @@ export interface HandleScaleOptions {
 	mouseWheel: boolean;
 
 	/**
+	 * Enable scaling the price scale under the mouse pointer with the mouse wheel.
+	 *
+	 * The wheel zooms the time scale when this option is disabled,
+	 * and zooms the price scale of the pane under the pointer when it is enabled.
+	 *
+	 * @defaultValue `false`
+	 */
+	priceAxisWheelZoom: boolean;
+
+	/**
 	 * Enable scaling with pinch/zoom gestures.
 	 *
 	 * @defaultValue `true`
@@ -474,6 +484,7 @@ export interface IChartModelBase {
 	startScalePrice(pane: Pane, priceScale: PriceScale, x: number): void;
 	scalePriceTo(pane: Pane, priceScale: PriceScale, x: number): void;
 	endScalePrice(pane: Pane, priceScale: PriceScale): void;
+	scalePriceBy(pane: Pane, priceScale: PriceScale, coordinate: Coordinate, zoomCoefficient: number): void;
 
 	zoomTime(pointX: Coordinate, scale: number): void;
 	startScrollTime(x: Coordinate): void;
@@ -784,6 +795,13 @@ export class ChartModel<HorzScaleItem> implements IDestroyable, IChartModelBase 
 
 	public endScalePrice(pane: Pane, priceScale: PriceScale): void {
 		pane.endScalePrice(priceScale);
+		this._invalidate(this._paneInvalidationMask(pane, InvalidationLevel.Light));
+	}
+
+	public scalePriceBy(pane: Pane, priceScale: PriceScale, coordinate: Coordinate, zoomCoefficient: number): void {
+		priceScale.zoomAroundCoordinate(coordinate, zoomCoefficient);
+		pane.recalculate();
+		this.updateCrosshair();
 		this._invalidate(this._paneInvalidationMask(pane, InvalidationLevel.Light));
 	}
 
