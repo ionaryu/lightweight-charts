@@ -315,6 +315,10 @@ export interface IChartApiBase<HorzScaleItem = Time> {
 	 * Every data call recalculates all panes on its own, so a batch of N series
 	 * costs N recalculations without this call and one with it.
 	 *
+	 * Only synchronous work is batched: data written after an `await` inside the callback is
+	 * calculated outside this batch. The chart must not be removed inside the callback, because
+	 * the panes are recalculated when the batch closes.
+	 *
 	 * @param callback - Function that changes series data.
 	 */
 	batch(callback: () => void): void;
