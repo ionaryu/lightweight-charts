@@ -15,10 +15,23 @@ export interface ChartSynchronizationOptions {
 	/**
 	 * Share the crosshair between the charts. Default: `true`.
 	 *
-	 * The vertical position comes from the value of each chart's own price series
-	 * at the hovered time, so charts on different symbols keep their own scale.
+	 * The vertical position comes from the value of each chart's own price series at the hovered
+	 * time, so charts on different symbols keep their own scale. The bar is looked up by the
+	 * nearest time, so a chart whose data skips that time still receives the crosshair.
+	 *
+	 * Followers are moved with `setCrosshairPosition`, which does not notify their crosshair-move
+	 * subscribers — subscribe on the leader to mirror readouts. When the hovered time falls outside
+	 * a follower's visible range, the library clamps the crosshair to that range.
 	 */
 	crosshair?: boolean;
+
+	/**
+	 * Picks the price series whose value sets the vertical crosshair position of a chart.
+	 *
+	 * Default: the first price series (candlestick, bar, line, area, baseline) of the first pane.
+	 * Pass this when a chart draws an overlay series before its price series.
+	 */
+	priceSeries?: (chart: IChartApi) => ISeriesApi<SeriesType, Time> | null;
 }
 
 /**
@@ -38,6 +51,23 @@ interface ChartSubscription {
 interface CrosshairSubscription {
 	chart: IChartApi;
 	handler: (param: MouseEventParams<Time>) => void;
+}
+
+interface PriceBar {
+	time: Time;
+	price: number;
+}
+
+/** 계열 데이터를 시간·가격 배열로 펴 둔 것. 십자선 이동마다 `data()` 를 다시 만들지 않으려고 둔다. */
+interface PriceCache {
+	times: Time[];
+	orders: number[];
+	prices: number[];
+}
+
+interface PriceCacheEntry {
+	cache: PriceCache | null;
+	onDataChanged: () => void;
 }
 
 /** 가격 기준 계열로 쓸 유형 — 거래량 히스토그램은 제외한다. */
@@ -82,30 +112,58 @@ function priceOf(item: unknown): number | null {
 	return null;
 }
 
-/** 계열 데이터는 시간 오름차순이므로 이진 탐색으로 해당 시점의 값을 찾는다. */
-function priceAtTime(series: ISeriesApi<SeriesType, Time>, time: Time): number | null {
+function buildPriceCache(series: ISeriesApi<SeriesType, Time>): PriceCache {
 	const data = series.data() as readonly unknown[];
-	const target = timeOrder(time);
+	const cache: PriceCache = { times: [], orders: [], prices: [] };
 
-	let from = 0;
-	let to = data.length - 1;
+	for (const item of data) {
+		const price = priceOf(item);
 
-	while (from <= to) {
-		const middle = (from + to) >> 1;
-		const order = timeOrder(field(data[middle], 'time') as Time);
-
-		if (order === target) {
-			return priceOf(data[middle]);
+		if (price === null) {
+			continue;
 		}
 
-		if (order < target) {
+		const time = field(item, 'time') as Time;
+		cache.times.push(time);
+		cache.orders.push(timeOrder(time));
+		cache.prices.push(price);
+	}
+
+	return cache;
+}
+
+/** 가장 가까운 봉의 값. 같은 간격이면 앞 봉을 쓴다. */
+function barAt(cache: PriceCache, time: Time): PriceBar | null {
+	const count = cache.orders.length;
+
+	if (count === 0) {
+		return null;
+	}
+
+	const target = timeOrder(time);
+	let from = 0;
+	let to = count - 1;
+
+	while (from < to) {
+		const middle = (from + to) >> 1;
+
+		if (cache.orders[middle] < target) {
 			from = middle + 1;
 		} else {
-			to = middle - 1;
+			to = middle;
 		}
 	}
 
-	return null;
+	// from 은 target 이상인 첫 봉이다. 앞 봉과 더 가까운 쪽을 쓴다.
+	const after = from;
+	const before = from - 1;
+
+	if (before < 0) {
+		return { time: cache.times[after], price: cache.prices[after] };
+	}
+
+	const index = target - cache.orders[before] <= cache.orders[after] - target ? before : after;
+	return { time: cache.times[index], price: cache.prices[index] };
 }
 
 function priceSeriesOf(chart: IChartApi): ISeriesApi<SeriesType, Time> | null {
@@ -136,8 +194,33 @@ function priceSeriesOf(chart: IChartApi): ISeriesApi<SeriesType, Time> | null {
 export function synchronizeCharts(charts: readonly IChartApi[], options: ChartSynchronizationOptions = {}): ChartSynchronization {
 	const syncTimeScale = options.timeScale ?? true;
 	const syncCrosshair = options.crosshair ?? true;
+	const priceSeries = options.priceSeries ?? priceSeriesOf;
 
 	let leader: IChartApi | null = null;
+
+	const priceCaches = new Map<ISeriesApi<SeriesType, Time>, PriceCacheEntry>();
+
+	const priceBarOf = (series: ISeriesApi<SeriesType, Time>, time: Time): PriceBar | null => {
+		let entry = priceCaches.get(series);
+
+		if (entry === undefined) {
+			const created: PriceCacheEntry = {
+				cache: null,
+				onDataChanged: () => {
+					created.cache = null;
+				},
+			};
+
+			series.subscribeDataChanged(created.onDataChanged);
+			priceCaches.set(series, created);
+			entry = created;
+		}
+
+		const cache = entry.cache === null ? buildPriceCache(series) : entry.cache;
+		entry.cache = cache;
+
+		return barAt(cache, time);
+	};
 
 	const applyToOthers = (source: IChartApi, apply: (target: IChartApi) => void): void => {
 		if (source !== leader) {
@@ -152,21 +235,21 @@ export function synchronizeCharts(charts: readonly IChartApi[], options: ChartSy
 	};
 
 	const applyCrosshair = (target: IChartApi, time: Time | undefined): void => {
-		const series = priceSeriesOf(target);
+		const series = priceSeries(target);
 
 		if (series === null || time === undefined) {
 			target.clearCrosshairPosition(true);
 			return;
 		}
 
-		const price = priceAtTime(series, time);
+		const bar = priceBarOf(series, time);
 
-		if (price === null) {
+		if (bar === null) {
 			target.clearCrosshairPosition(true);
 			return;
 		}
 
-		target.setCrosshairPosition(price, time, series);
+		target.setCrosshairPosition(bar.price, bar.time, series);
 	};
 
 	const timeSubscriptions: ChartSubscription[] = [];
@@ -226,8 +309,13 @@ export function synchronizeCharts(charts: readonly IChartApi[], options: ChartSy
 			subscription.chart.unsubscribeCrosshairMove(subscription.handler);
 		}
 
+		for (const [series, entry] of priceCaches) {
+			series.unsubscribeDataChanged(entry.onDataChanged);
+		}
+
 		pointerListeners.length = 0;
 		timeSubscriptions.length = 0;
 		crosshairSubscriptions.length = 0;
+		priceCaches.clear();
 	};
 }
