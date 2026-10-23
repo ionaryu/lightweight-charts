@@ -68,7 +68,8 @@ function migrateHandleScaleScrollOptions<HorzScaleItem>(options: DeepPartial<Cha
 				price: handleScale,
 			},
 			mouseWheel: handleScale,
-			priceAxisWheelZoom: handleScale,
+			// 새 옵션은 기본값(false)을 유지한다 — 구형 불리언 호출자의 휠 동작을 바꾸지 않는다.
+			priceAxisWheelZoom: false,
 			pinch: handleScale,
 		};
 	} else if (options['handleScale'] !== undefined) {

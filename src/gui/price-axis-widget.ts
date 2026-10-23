@@ -56,6 +56,23 @@ const enum Constants {
 /** 휠 한 눈금(델타 100)이 가격 범위를 약 22% 바꾸는 계수. */
 const WheelZoomSpeed = 0.002;
 
+/**
+ * 휠 이동량을 픽셀 단위로 환산한다.
+ *
+ * `deltaY` 는 장치·브라우저에 따라 줄(`DOM_DELTA_LINE`)이나 페이지(`DOM_DELTA_PAGE`) 단위로 온다.
+ * 환산 계수는 차트 본체 휠 처리기가 쓰는 값과 같다(`ChartWidget._determineWheelSpeedAdjustment`).
+ */
+function wheelDeltaPixels(event: WheelEvent): number {
+	switch (event.deltaMode) {
+		case event.DOM_DELTA_LINE:
+			return event.deltaY * 32;
+		case event.DOM_DELTA_PAGE:
+			return event.deltaY * 120;
+	}
+
+	return event.deltaY;
+}
+
 function hasPriceScale(source: IDataSource | IDataSourcePaneViews): source is IDataSource {
 	return (source as IDataSource).priceScale !== undefined;
 }
@@ -471,7 +488,7 @@ export class PriceAxisWidget implements IDestroyable {
 	}
 
 	private _onMouseWheelEvent(event: WheelEvent): void {
-		if (!this._options['handleScale'].priceAxisWheelZoom) {
+		if (!this._options['handleScale'].mouseWheel || !this._options['handleScale'].priceAxisWheelZoom) {
 			return;
 		}
 
@@ -485,7 +502,7 @@ export class PriceAxisWidget implements IDestroyable {
 
 		const rect = this._topCanvasBinding.canvasElement.getBoundingClientRect();
 		const coordinate = (event.clientY - rect.top) as Coordinate;
-		const zoomCoefficient = Math.exp(event.deltaY * WheelZoomSpeed);
+		const zoomCoefficient = Math.exp(wheelDeltaPixels(event) * WheelZoomSpeed);
 
 		this._pane.chart().model().scalePriceBy(this._pane.state(), priceScale, coordinate, zoomCoefficient);
 	}

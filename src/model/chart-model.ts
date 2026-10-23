@@ -85,6 +85,7 @@ export interface HandleScaleOptions {
 	 *
 	 * The wheel zooms the time scale when this option is disabled,
 	 * and zooms the price scale of the pane under the pointer when it is enabled.
+	 * It takes effect only while {@link HandleScaleOptions.mouseWheel} is also enabled.
 	 *
 	 * @defaultValue `false`
 	 */
@@ -800,7 +801,6 @@ export class ChartModel<HorzScaleItem> implements IDestroyable, IChartModelBase 
 
 	public scalePriceBy(pane: Pane, priceScale: PriceScale, coordinate: Coordinate, zoomCoefficient: number): void {
 		priceScale.zoomAroundCoordinate(coordinate, zoomCoefficient);
-		pane.recalculate();
 		this.updateCrosshair();
 		this._invalidate(this._paneInvalidationMask(pane, InvalidationLevel.Light));
 	}
