@@ -748,8 +748,11 @@ export class PriceScale {
 
 		const range = ensureNotNull(this.priceRange());
 		const anchorPrice = this._coordinateToLogical(coordinate, 0);
-		const minValue = anchorPrice + (range.minValue() - anchorPrice) * zoomCoefficient;
-		const maxValue = anchorPrice + (range.maxValue() - anchorPrice) * zoomCoefficient;
+		// 로그 모드에서 `priceRange()` 는 로그 도메인 값을 담는다(`_recalculatePriceRangeImpl` 의 변환).
+		// 앵커를 같은 도메인으로 옮기지 않으면 두 값이 섞여 확대 중심과 범위가 함께 틀어진다.
+		const anchor = this.isLog() ? toLog(anchorPrice, this._logFormula) : anchorPrice;
+		const minValue = anchor + (range.minValue() - anchor) * zoomCoefficient;
+		const maxValue = anchor + (range.maxValue() - anchor) * zoomCoefficient;
 
 		this.setMode({
 			autoScale: false,
