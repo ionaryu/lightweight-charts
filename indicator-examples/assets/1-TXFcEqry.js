@@ -1,0 +1,1 @@
+import{f as t,g as r,c,D as i,h as s}from"./sample-data-Djs9rlCN.js";import{c as o}from"./average-price-calculation-yjpPmBih.js";const n={autoSize:!0},e=t("chart",n),a=r(150,new Date(2024,0,1)),l=e.addSeries(c,{});l.setData(a);const d=o(a,{}),D=e.addSeries(i,{color:"black",lineWidth:2,lineStyle:s.Solid});D.setData(d);e.timeScale().fitContent();
