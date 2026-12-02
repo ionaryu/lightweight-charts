@@ -19,7 +19,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCOPE_NAME = '@ionaryu/lightweight-charts';
@@ -44,17 +44,17 @@ const REQUIRED_BUILDS = [
 const REQUIRED_FILES = ['README.md', 'LICENSE', 'NOTICE'];
 
 /**
- * Resolves the npm CLI to run: the copy beside the running Node binary, or the
- * executable on PATH. Running `npm-cli.js` through this Node keeps paths with
- * spaces out of a shell.
+ * The npm executable on PATH: the one CI installs for trusted publishing, and
+ * the one the developer logged in with. Windows resolves `npm` to a `.cmd`
+ * wrapper, which needs a shell; every argument this script passes is a plain
+ * token, so the shell cannot misquote one.
  *
- * @returns {{ command: string, prefix: string[] }} the executable and its leading arguments
+ * @returns {{ command: string, shell: boolean }} the executable and whether to run it through a shell
  */
 function npmCommand() {
-	const cli = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-	return existsSync(cli)
-		? { command: process.execPath, prefix: [cli] }
-		: { command: process.platform === 'win32' ? 'npm.cmd' : 'npm', prefix: [] };
+	return process.platform === 'win32'
+		? { command: 'npm.cmd', shell: true }
+		: { command: 'npm', shell: false };
 }
 
 const source = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
@@ -98,18 +98,27 @@ try {
 
 	writeFileSync(join(staging, 'package.json'), `${JSON.stringify(published, null, 2)}\n`, 'utf8');
 
-	const output = execFileSync(npm.command, [...npm.prefix, 'pack', '--dry-run', '--json', '--ignore-scripts'], {
+	const output = execFileSync(npm.command, ['pack', '--dry-run', '--json', '--ignore-scripts'], {
 		cwd: staging,
 		encoding: 'utf8',
+		shell: npm.shell,
 	});
-	const [packed] = JSON.parse(output);
+	const parsed = JSON.parse(output);
+	const [packed] = Array.isArray(parsed) ? parsed : (parsed?.packages ?? [parsed]);
+	if (!packed?.name) {
+		console.error(`Unexpected \`npm pack --json\` output:\n${output}`);
+		process.exit(1);
+	}
 	console.log(`package: ${packed.name}@${packed.version}`);
-	console.log(`files: ${packed.entryCount}, tarball: ${packed.size} bytes`);
-	for (const file of packed.files) {
-		console.log(`  ${file.path}`);
+	const packedFiles = (packed.files ?? [])
+		.map(file => (typeof file === 'string' ? file : file?.path))
+		.filter(file => typeof file === 'string');
+	console.log(`files: ${packedFiles.length}, tarball: ${packed.size} bytes`);
+	for (const file of packedFiles) {
+		console.log(`  ${file}`);
 	}
 
-	const packedPaths = new Set(packed.files.map(file => file.path));
+	const packedPaths = new Set(packedFiles);
 	const absent = ['package.json', ...REQUIRED_FILES].filter(file => !packedPaths.has(file));
 	if (absent.length !== 0) {
 		console.error(`Missing from the tarball: ${absent.join(', ')}`);
@@ -123,7 +132,7 @@ try {
 
 	console.log(stage ? '\nStaging the version for approval...' : '\nPublishing to npm...');
 	const command = stage ? ['stage', 'publish'] : ['publish', '--access', 'public'];
-	execFileSync(npm.command, [...npm.prefix, ...command], { cwd: staging, stdio: 'inherit' });
+	execFileSync(npm.command, command, { cwd: staging, stdio: 'inherit', shell: npm.shell });
 } finally {
 	rmSync(staging, { recursive: true, force: true });
 }
