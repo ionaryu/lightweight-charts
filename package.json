@@ -118,6 +118,7 @@
   "scripts": {
     "postinstall": "node scripts/githooks/install.js",
     "install-hooks": "node scripts/githooks/install.js",
+    "prepare": "pnpm build:release",
     "clean": "rimraf lib/ dist/",
     "clean:build-info": "rimraf lib/prod/.tsbuildinfo",
     "bundle-dts": "dts-bundle-generator --config dts-config.json",
