@@ -18,9 +18,52 @@
 
 ## Fork
 
-This repository is a fork of [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) maintained by [ionaryu](https://github.com/ionaryu), tracking upstream v5.3.0. It is not affiliated with, endorsed by, or supported by TradingView, and the upstream project remains the canonical source for the library.
+This repository is a fork of [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) maintained by [ionaryu](https://github.com/ionaryu), based on upstream v5.3.0. It is not affiliated with, endorsed by, or supported by TradingView, and the upstream project remains the canonical source for the library.
 
-The published package is scoped to this fork: `npm install @ionaryu/lightweight-charts`. The API matches upstream v5.3.0; what differs is packaging and release automation — a publish script that ships a scoped package with this repository's metadata and the upstream `NOTICE`, automated GitHub releases, and a `prepare` build hook.
+The published package is scoped to this fork: `npm install @ionaryu/lightweight-charts`.
+
+### What differs from upstream v5.3.0
+
+Everything not listed here matches upstream v5.3.0.
+
+**Added API**
+
+- `synchronizeCharts(charts, options?)` keeps several charts on one time range and one crosshair. `timeScale` and `crosshair` both default to `true`, and `priceSeries` picks the series whose value sets the vertical crosshair position. It returns a disposer that removes every subscription it made. A follower is aligned by the nearest time, so a chart whose data skips the hovered time still receives the crosshair, and it is moved with `setCrosshairPosition`, which does not notify the follower's own crosshair subscribers.
+
+  ```ts
+  import { createChart, synchronizeCharts, CandlestickSeries } from '@ionaryu/lightweight-charts';
+
+  const priceChart = createChart(priceContainer);
+  const volumeChart = createChart(volumeContainer);
+  // ...add series to both charts
+  const stopSynchronizing = synchronizeCharts([priceChart, volumeChart]);
+  // later: stopSynchronizing();
+  ```
+
+- `chart.batch(callback)` runs the callback and recalculates the panes once when it returns, instead of once per `setData`/`update` call. Only synchronous work is batched, and the chart must not be removed inside the callback.
+
+  ```ts
+  chart.batch(() => {
+      candlestickSeries.setData(candles);
+      volumeSeries.setData(volumes);
+  });
+  ```
+
+- `handleScale.priceAxisWheelZoom` (default `false`) zooms the price axis with the mouse wheel.
+
+**Fixed**
+
+- On a logarithmic price scale, price-axis zoom keeps the same data value under the cursor; the zoom centre is converted to and from log space.
+- Price-axis wheel zoom uses the same movement unit and activation conditions as the chart's other wheel handlers.
+
+**Packaging and release only**
+
+- Publishes to npm as `@ionaryu/lightweight-charts` through `scripts/publish-fork.mjs`, which sets `repository` to this fork and ships the upstream `NOTICE`.
+- `.github/workflows/publish.yml` publishes with npm trusted publishing (OIDC) and provenance.
+- `.github/workflows/release.yml` creates a GitHub Release from a `v*` tag, and the `prepare` script builds the release bundles on install.
+- pkg.pr.new previews run on demand only in this fork.
+
+**Source files changed against upstream v5.3.0**: `src/api/chart-api.ts`, `src/api/ichart-api.ts`, `src/api/options/chart-options-defaults.ts`, `src/api/synchronization.ts` (new), `src/gui/price-axis-widget.ts`, `src/index.ts`, `src/model/chart-model.ts`, `src/model/price-scale.ts`.
 
 License: Apache-2.0 with the upstream [`NOTICE`](./NOTICE) retained. The TradingView name, logo, and the "Lightweight Charts" trademark are not covered by that license.
 
