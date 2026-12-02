@@ -1,9 +1,11 @@
 name: pkg.pr.new publish
 
 on:
-  push:
-    branches:
-      - master
+  # Manual only in this fork: the pkg.pr.new GitHub App is not installed on this
+  # repository, so the publish step fails its app-access check with a 404. Install
+  # https://github.com/apps/pkg-pr-new on this repository and add a `push`
+  # trigger again to publish previews on every push.
+  workflow_dispatch:
 
 permissions: {}
 

@@ -12,7 +12,6 @@
   [![npm bundle size][bundle-size-img]][bundle-size-link]
   [![Dependencies count][deps-count-img]][bundle-size-link]
   [![Downloads][npm-downloads-img]][npm-link]
-  [![pkg.pr.new][pkg-pr-new-img]][pkg-pr-new-link]
 </div>
 
 <!-- markdownlint-enable no-inline-html -->
@@ -151,5 +150,3 @@ You can use the [`attributionLogo`](https://tradingview.github.io/lightweight-ch
 [bundle-size-img]: https://badgen.net/bundlephobia/minzip/lightweight-charts
 [deps-count-img]: https://img.shields.io/badge/dynamic/json.svg?label=dependencies&color=brightgreen&query=$.dependencyCount&uri=https%3A%2F%2Fbundlephobia.com%2Fapi%2Fsize%3Fpackage%3Dlightweight-charts
 [bundle-size-link]: https://bundlephobia.com/result?p=lightweight-charts
-[pkg-pr-new-img]: https://pkg.pr.new/badge/tradingview/lightweight-charts
-[pkg-pr-new-link]: https://pkg.pr.new/~/tradingview/lightweight-charts
