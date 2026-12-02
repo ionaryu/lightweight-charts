@@ -10,6 +10,10 @@
  * carries the fork's name, repository, and NOTICE while the workspace keeps
  * resolving the upstream name.
  *
+ * Verification reads the tarball `npm pack` produces rather than the shape of
+ * its JSON report, which differs between npm releases. The verified tarball is
+ * what gets published.
+ *
  * The repository URL must match this repository exactly: npm checks it when a
  * trusted publisher (OIDC) publishes from GitHub Actions.
  *
@@ -17,7 +21,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,10 +50,9 @@ const REQUIRED_FILES = ['README.md', 'LICENSE', 'NOTICE'];
 /**
  * The npm executable on PATH: the one CI installs for trusted publishing, and
  * the one the developer logged in with. Windows resolves `npm` to a `.cmd`
- * wrapper, which needs a shell; every argument this script passes is a plain
- * token, so the shell cannot misquote one.
+ * wrapper, which needs a shell.
  *
- * @returns {{ command: string, shell: boolean }} the executable and whether to run it through a shell
+ * @returns {{ command: string, shell: boolean }} the executable and whether it runs through a shell
  */
 function npmCommand() {
 	return process.platform === 'win32'
@@ -98,28 +101,34 @@ try {
 
 	writeFileSync(join(staging, 'package.json'), `${JSON.stringify(published, null, 2)}\n`, 'utf8');
 
-	const output = execFileSync(npm.command, ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+	const packOutput = execFileSync(npm.command, ['pack', '--json', '--ignore-scripts'], {
 		cwd: staging,
 		encoding: 'utf8',
 		shell: npm.shell,
 	});
-	const parsed = JSON.parse(output);
-	const [packed] = Array.isArray(parsed) ? parsed : (parsed?.packages ?? [parsed]);
-	if (!packed?.name) {
-		console.error(`Unexpected \`npm pack --json\` output:\n${output}`);
+	const parsed = JSON.parse(packOutput);
+	const reported = Array.isArray(parsed)
+		? parsed[0]
+		: (Array.isArray(parsed?.packages) ? parsed.packages[0] : Object.values(parsed ?? {})[0]);
+	const filename = reported?.filename;
+	if (typeof filename !== 'string') {
+		console.error(`Unexpected \`npm pack --json\` output:\n${packOutput}`);
 		process.exit(1);
 	}
-	console.log(`package: ${packed.name}@${packed.version}`);
-	const packedFiles = (packed.files ?? [])
-		.map(file => (typeof file === 'string' ? file : file?.path))
-		.filter(file => typeof file === 'string');
-	console.log(`files: ${packedFiles.length}, tarball: ${packed.size} bytes`);
-	for (const file of packedFiles) {
-		console.log(`  ${file}`);
+
+	const tarball = join(staging, filename);
+	const entries = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
+		.split('\n')
+		.map(line => line.trim().replace(/^package\//, ''))
+		.filter(line => line.length !== 0);
+
+	console.log(`package: ${published.name}@${published.version}`);
+	console.log(`files: ${entries.length}, tarball: ${statSync(tarball).size} bytes`);
+	for (const entry of entries) {
+		console.log(`  ${entry}`);
 	}
 
-	const packedPaths = new Set(packedFiles);
-	const absent = ['package.json', ...REQUIRED_FILES].filter(file => !packedPaths.has(file));
+	const absent = ['package.json', ...REQUIRED_FILES].filter(file => !entries.includes(file));
 	if (absent.length !== 0) {
 		console.error(`Missing from the tarball: ${absent.join(', ')}`);
 		process.exit(1);
@@ -130,9 +139,13 @@ try {
 		process.exit(0);
 	}
 
-	console.log(stage ? '\nStaging the version for approval...' : '\nPublishing to npm...');
-	const command = stage ? ['stage', 'publish'] : ['publish', '--access', 'public'];
-	execFileSync(npm.command, command, { cwd: staging, stdio: 'inherit', shell: npm.shell });
+	if (stage) {
+		console.log('\nStaging the version for approval...');
+		execFileSync(npm.command, ['stage', 'publish'], { cwd: staging, stdio: 'inherit', shell: npm.shell });
+	} else {
+		console.log('\nPublishing to npm...');
+		execFileSync(npm.command, ['publish', tarball, '--access', 'public'], { cwd: staging, stdio: 'inherit', shell: npm.shell });
+	}
 } finally {
 	rmSync(staging, { recursive: true, force: true });
 }
