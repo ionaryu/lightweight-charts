@@ -17,6 +17,14 @@
 
 <!-- markdownlint-enable no-inline-html -->
 
+## Fork
+
+This repository is a fork of [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) maintained by [ionaryu](https://github.com/ionaryu), tracking upstream v5.3.0. It is not affiliated with, endorsed by, or supported by TradingView, and the upstream project remains the canonical source for the library.
+
+The published package is scoped to this fork: `npm install @ionaryu/lightweight-charts`. The API matches upstream v5.3.0; what differs is packaging and release automation — a publish script that ships a scoped package with this repository's metadata and the upstream `NOTICE`, automated GitHub releases, and a `prepare` build hook.
+
+License: Apache-2.0 with the upstream [`NOTICE`](./NOTICE) retained. The TradingView name, logo, and the "Lightweight Charts" trademark are not covered by that license.
+
 [Demos][demo-url] | [Documentation](https://tradingview.github.io/lightweight-charts/) | [Reddit](https://www.reddit.com/r/TradingView/)
 
 TradingView Lightweight Charts™ are one of the smallest and fastest financial HTML5 charts.
@@ -33,21 +41,21 @@ Take a look at [awesome-tradingview](https://github.com/tradingview/awesome-trad
 ### es6 via npm
 
 ```bash
-npm install lightweight-charts
+npm install @ionaryu/lightweight-charts
 ```
 
-### Latest master build
+### From the fork's Git repository
 
-To try the latest `master` build without waiting for a release (powered by [pkg.pr.new](https://pkg.pr.new)):
+To build the fork from source instead of installing the published package:
 
 ```bash
-npm install https://pkg.pr.new/lightweight-charts@master
+npm install github:ionaryu/lightweight-charts
 ```
 
 The import and usage below applies to both npm installation options:
 
 ```js
-import { createChart, LineSeries } from 'lightweight-charts';
+import { createChart, LineSeries } from '@ionaryu/lightweight-charts';
 
 const chart = createChart(document.body, { width: 400, height: 300 });
 const lineSeries = chart.addSeries(LineSeries);
@@ -69,7 +77,7 @@ lineSeries.setData([
 
 You can use [unpkg](https://unpkg.com/):
 
-<https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js>
+<https://unpkg.com/@ionaryu/lightweight-charts/dist/lightweight-charts.standalone.production.js>
 
 The standalone version creates `window.LightweightCharts` object with all exports from `esm` version:
 
@@ -109,7 +117,7 @@ This repository ships two [Agent Skills](https://github.com/tradingview/lightwei
 Install either or both with the `skills` CLI; add `--skill <name>` to pick one of the two:
 
 ```console
-npx skills add tradingview/lightweight-charts
+npx skills add ionaryu/lightweight-charts
 ```
 
 ## Development
@@ -121,6 +129,8 @@ See [BUILDING.md](./BUILDING.md) for instructions on how to build `lightweight-c
 Licensed under the Apache License, Version 2.0 (the "License"); you may not use this software except in compliance with the License.
 You may obtain a copy of the License in the [LICENSE](./LICENSE) file.
 Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
+This fork retains the upstream `NOTICE` file and publishes under the `@ionaryu` scope; see the Fork section above.
 
 This software incorporates several parts of tslib (<https://github.com/Microsoft/tslib>, (c) Microsoft Corporation) that are covered by BSD Zero Clause License.
 
