@@ -13,7 +13,7 @@
  * The repository URL must match this repository exactly: npm checks it when a
  * trusted publisher (OIDC) publishes from GitHub Actions.
  *
- * Usage: node scripts/publish-fork.mjs [--dry-run]
+ * Usage: node scripts/publish-fork.mjs [--dry-run] [--stage]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -26,6 +26,8 @@ const SCOPE_NAME = '@ionaryu/lightweight-charts';
 const FORK_URL = 'https://github.com/ionaryu/lightweight-charts';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const dryRun = process.argv.includes('--dry-run');
+/** `stage` submits the version for approval instead of publishing it directly. */
+const stage = process.argv.includes('--stage');
 
 /** Build outputs the published package references; a stale or missing `dist` must fail loud. */
 const REQUIRED_BUILDS = [
@@ -119,8 +121,9 @@ try {
 		process.exit(0);
 	}
 
-	console.log('\nPublishing to npm...');
-	execFileSync(npm.command, [...npm.prefix, 'publish', '--access', 'public'], { cwd: staging, stdio: 'inherit' });
+	console.log(stage ? '\nStaging the version for approval...' : '\nPublishing to npm...');
+	const command = stage ? ['stage', 'publish'] : ['publish', '--access', 'public'];
+	execFileSync(npm.command, [...npm.prefix, ...command], { cwd: staging, stdio: 'inherit' });
 } finally {
 	rmSync(staging, { recursive: true, force: true });
 }
