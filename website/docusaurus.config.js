@@ -192,7 +192,11 @@ const getConfig = async () => {
 		title: 'Lightweight Charts',
 		tagline: 'Small and fast financial charts',
 		onBrokenLinks: 'throw',
-		onBrokenMarkdownLinks: 'warn',
+		markdown: {
+			hooks: {
+				onBrokenMarkdownLinks: 'warn',
+			},
+		},
 		favicon: '/favicon.ico',
 		url: githubPagesUrl,
 		baseUrl: `/${projectName}/`,
@@ -201,9 +205,12 @@ const getConfig = async () => {
 		trailingSlash: false,
 
 		future: {
-			// @ts-ignore experimental property name
-			// eslint-disable-next-line camelcase
-			experimental_faster: true,
+			faster: true,
+			v4: {
+				// required by `faster.ssgWorkerThreads`; our only postBuild hook
+				// (plugins/docs-markdown) does not use the removed `head` attribute
+				removeLegacyPostBuildHeadAttribute: true,
+			},
 		},
 
 		headTags: [
@@ -268,6 +275,8 @@ const getConfig = async () => {
 			],
 		],
 
+		clientModules: ['./src/client-modules/theme-switch-without-transitions.ts'],
+
 		customFields: {
 			// Frozen at build time so the server-rendered markup and the
 			// hydrated client derive the same "New" badge (no Date.now() in render).
@@ -298,6 +307,11 @@ const getConfig = async () => {
 						docId: 'api/index',
 						position: 'left',
 						label: 'API Reference',
+					},
+					{
+						to: '/examples',
+						position: 'left',
+						label: 'Examples',
 					},
 					{
 						to: '/plugins',
@@ -334,6 +348,10 @@ const getConfig = async () => {
 							{
 								label: 'Tutorials',
 								to: '/tutorials',
+							},
+							{
+								label: 'Examples',
+								to: '/examples',
 							},
 							{
 								label: 'API Reference',
@@ -417,6 +435,19 @@ const getConfig = async () => {
 					routeBasePath: 'tutorials',
 					sidebarPath: new URL('./sidebars-tutorials.js', import.meta.url)
 						.pathname,
+				},
+			],
+			[
+				'content-docs',
+				{
+					id: 'examples',
+					path: 'examples',
+					routeBasePath: 'examples',
+					sidebarPath: new URL('./sidebars-examples.js', import.meta.url)
+						.pathname,
+					// Laid out like the plugin catalog rather than as docs pages.
+					docRootComponent: '@site/src/components/ExamplesRoot',
+					docItemComponent: '@site/src/components/ExampleItem',
 				},
 			],
 			[
